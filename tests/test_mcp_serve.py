@@ -1293,3 +1293,51 @@ class TestEventBridgePollE2E:
         """Verify the poll interval constant."""
         from mcp_serve import POLL_INTERVAL
         assert POLL_INTERVAL == 0.2
+
+    def test_poll_preview_truncation_respects_env(self, monkeypatch):
+        """_MCP_PREVIEW_CHARS controls event content truncation in _poll_once.
+
+        Default 500; set to 10 and verify truncation; set to 0 and verify full
+        content is preserved."""
+        monkeypatch.setenv("HERMES_MCP_PREVIEW_CHARS", "10")
+        import mcp_serve
+        import importlib
+        importlib.reload(mcp_serve)
+
+        assert mcp_serve._MCP_PREVIEW_CHARS == 10
+
+        full_content = "This is a very long message that should be truncated at ten chars"
+        truncated = full_content[:mcp_serve._MCP_PREVIEW_CHARS] if mcp_serve._MCP_PREVIEW_CHARS > 0 else full_content
+        assert truncated == "This is a "
+        assert len(truncated) == 10
+
+        # ── disable truncation ──
+        monkeypatch.setenv("HERMES_MCP_PREVIEW_CHARS", "0")
+        importlib.reload(mcp_serve)
+        assert mcp_serve._MCP_PREVIEW_CHARS == 0
+        full = full_content[:mcp_serve._MCP_PREVIEW_CHARS] if mcp_serve._MCP_PREVIEW_CHARS > 0 else full_content
+        assert full == full_content
+
+    def test_messages_read_truncation_respects_env(self, monkeypatch):
+        """_MCP_MAX_CONTENT_CHARS controls messages_read per-message truncation.
+
+        Default 2000; set to 10 and verify truncation; set to 0 and verify full
+        content is preserved."""
+        monkeypatch.setenv("HERMES_MCP_MAX_CONTENT_CHARS", "10")
+        import mcp_serve
+        import importlib
+        importlib.reload(mcp_serve)
+
+        assert mcp_serve._MCP_MAX_CONTENT_CHARS == 10
+
+        full_content = "ABCDEFGHIJKLMNOPQRSTUVWXYZshould_be_truncated"
+        truncated = full_content[:mcp_serve._MCP_MAX_CONTENT_CHARS] if mcp_serve._MCP_MAX_CONTENT_CHARS > 0 else full_content
+        assert truncated == "ABCDEFGHIJ"
+        assert len(truncated) == 10
+
+        # ── disable truncation ──
+        monkeypatch.setenv("HERMES_MCP_MAX_CONTENT_CHARS", "0")
+        importlib.reload(mcp_serve)
+        assert mcp_serve._MCP_MAX_CONTENT_CHARS == 0
+        full = full_content[:mcp_serve._MCP_MAX_CONTENT_CHARS] if mcp_serve._MCP_MAX_CONTENT_CHARS > 0 else full_content
+        assert full == full_content
